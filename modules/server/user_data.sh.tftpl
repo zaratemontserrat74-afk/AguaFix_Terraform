@@ -1,0 +1,74 @@
+#!/bin/bash
+set -eu
+
+apt-get update -y
+apt-get install -y curl ca-certificates
+PUBLIC_IP=$(curl -s https://checkip.amazonaws.com | tr -d '\n')
+curl -s -A "aguafix-terraform/1.0 admin@example.com" \
+  -u '${noip_username}:${noip_password}' \
+  "https://dynupdate.no-ip.com/nic/update?hostname=${noip_hostname}&myip=$PUBLIC_IP"
+
+curl -fsSL https://get.docker.com | sh
+systemctl enable --now docker
+usermod -aG docker ubuntu
+
+mkdir -p /opt/aguafix
+cd /opt/aguafix
+
+cat > .env <<'ENVEOF'
+DB_HOST=postgres
+DB_PORT=5432
+DB_USERNAME=${db_username}
+DB_PASSWORD=${db_password}
+DB_DATABASE=${db_database}
+PORT=3000
+MAIL_HOST=${mail_host}
+MAIL_PORT=${mail_port}
+MAIL_USER=${mail_user}
+MAIL_PASSWORD=${mail_password}
+MAINTENANCE_EMAIL=${maintenance_email}
+AWS_REGION=${aws_region}
+AWS_ACCESS_KEY_ID=${aws_access_key_id}
+AWS_SECRET_ACCESS_KEY=${aws_secret_access_key}
+AWS_BUCKET_NAME=${images_bucket_name}
+ENVEOF
+
+cat > compose.yaml <<'COMPOSEEOF'
+services:
+  postgres:
+    image: postgres:16
+    container_name: aguafix-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: $${DB_USERNAME}
+      POSTGRES_PASSWORD: $${DB_PASSWORD}
+      POSTGRES_DB: $${DB_DATABASE}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${DB_USERNAME} -d $${DB_DATABASE}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    image: ${docker_user}/aguafix-api:latest
+    container_name: aguafix-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "80:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+COMPOSEEOF
+
+chmod 600 .env
+chown -R ubuntu:ubuntu /opt/aguafix
+
+docker compose pull
+docker compose up -d
