@@ -1,0 +1,27 @@
+aws_region   = "us-east-1"
+project_name = "aguafix"
+
+
+ssh_public_key_path = "~/.ssh/aguafix.pub"
+
+images_bucket_name = ""   # ej: aguafix-miequipo-images
+front_bucket_name  = ""   # ej: aguafix-miequipo-front
+
+docker_user = "monadoboy"
+
+
+db_username = "postgres"
+db_password = ""          # sin comillas ni espacios
+
+mail_host         = "smtp.gmail.com"
+mail_port         = 587
+mail_user         = ""
+mail_password     = ""
+maintenance_email = ""
+
+app_aws_access_key_id     = ""
+app_aws_secret_access_key = ""
+
+noip_username = ""
+noip_password = ""
+noip_hostname = ""        # sin http://, ej: miequipo.ddns.net
